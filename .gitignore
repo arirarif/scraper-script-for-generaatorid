@@ -1,0 +1,36 @@
+# ── Generated data files (large, rebuilt by pipeline every run) ─────────────
+shopify_products_raw.json
+plugin_products.json
+wc_payloads_preview.json
+wc_payloads_updated.json
+
+# scraped_attributes.json is managed via GitHub Actions cache, not git
+scraped_attributes.json
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+fix_log.txt
+import_log.txt
+scrape_log.txt
+
+# ── Runtime state ─────────────────────────────────────────────────────────────
+import_progress.json
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# ── Local secrets / env files ─────────────────────────────────────────────────
+.env
+.env.local
+
+# ── OS junk ───────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── VS Code ───────────────────────────────────────────────────────────────────
+.vscode/

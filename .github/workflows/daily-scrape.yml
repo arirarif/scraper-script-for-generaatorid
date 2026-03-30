@@ -1,0 +1,85 @@
+name: Daily SEV → WooCommerce Scrape
+
+# ── Triggers ────────────────────────────────────────────────────────────────
+on:
+  schedule:
+    # 02:00 UTC every day  (adjust to fit your timezone: UTC+1 Germany = 01:00 UTC)
+    - cron: '0 1 * * *'
+  workflow_dispatch:    # allows you to press "Run workflow" manually from GitHub UI
+
+# ── Build only one run at a time (cancel any overlapping scheduled run) ──────
+concurrency:
+  group: scrape
+  cancel-in-progress: true
+
+jobs:
+  scrape-and-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360   # 6-hour hard limit
+
+    steps:
+      # 1. Check out the repository (pipeline.py, requirements.txt, etc.)
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Set up Python 3.11
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 3. Cache pip packages to speed up installs
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ hashFiles('requirements.txt') }}
+
+      # 4. Install scraper dependencies
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # 5. Cache the filter-attribute scrape results
+      #    The key rotates weekly so attributes are re-scraped once per week,
+      #    but the remaining 6 days skip Step 2 entirely (much faster).
+      - name: Get current week (for cache key)
+        id: week
+        run: echo "week=$(date +%Y-%U)" >> $GITHUB_OUTPUT
+
+      - name: Restore scraped_attributes.json cache
+        uses: actions/cache@v4
+        with:
+          path: scraped_attributes.json
+          # New key each week → triggers fresh full scrape on Sunday/Monday
+          key: scraped-attrs-${{ steps.week.outputs.week }}
+          # Fallback to most recent cached version (skips re-scrape on partial weeks)
+          restore-keys: |
+            scraped-attrs-
+
+      # 6. Run the pipeline
+      #    WP_URL and WP_API_KEY are stored as GitHub repository secrets:
+      #    Settings → Secrets and variables → Actions → New repository secret
+      - name: Run pipeline
+        env:
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_API_KEY: ${{ secrets.WP_API_KEY }}
+        run: python pipeline.py
+
+      # 7. Upload the generated JSON as a workflow artifact (optional — useful
+      #    for debugging without needing to re-run the scrape)
+      - name: Upload plugin_products.json as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-products-${{ github.run_number }}
+          path: plugin_products.json
+          retention-days: 7
+
+      # 8. Upload the pipeline log as an artifact
+      - name: Upload pipeline log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-log-${{ github.run_number }}
+          path: pipeline.log
+          retention-days: 7
